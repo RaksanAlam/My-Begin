@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Room Finder for IIUC CSE</title>
+<meta name="claude:search" content="Prototype of a campus room finder for IIUC CSE students. Students see which of 44 rooms in buildings C, CX and CXB are free now and until when, as a row of six class periods per room. CRs and teachers log in to confirm, free or book rooms; an admin tags rooms and moves CRs up a semester. Uses sample data. Similar to a classroom availability board.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f4;--card:#fff;--tx:#14231f;--mu:#5d6b68;--br:#d6dde0;--free:#13795b;--frs:#dff1ea;--busy:#cfd7db;--book:#e0a526;--ac:#14231f;--act:#fff;--bad:#a23a2e;color-scheme:light dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1715;--card:#18211f;--tx:#e6eeeb;--mu:#93a39e;--br:#2b3834;--free:#4ec79b;--frs:#173228;--busy:#33403c;--book:#e0a526;--ac:#e6eeeb;--act:#0f1715;--bad:#ef8f82}}
+:root[data-theme="dark"]{--bg:#0f1715;--card:#18211f;--tx:#e6eeeb;--mu:#93a39e;--br:#2b3834;--free:#4ec79b;--frs:#173228;--busy:#33403c;--book:#e0a526;--ac:#e6eeeb;--act:#0f1715;--bad:#ef8f82}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:400 16px/1.5 Figtree,system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:30px;line-height:1.1;margin:0 0 4px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:19px;margin:24px 0 8px;font-weight:800}
+p{margin:0 0 8px}.mu{color:var(--mu)}
+.tabs{display:flex;gap:6px;margin:14px 0 18px;border-bottom:1px solid var(--br)}
+.tab{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font:inherit;font-weight:600;color:var(--mu);cursor:pointer}
+.tab.on{color:var(--tx);border-color:var(--free)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+select,input{font:inherit;padding:7px 9px;border:1px solid var(--br);border-radius:6px;background:var(--card);color:var(--tx);max-width:100%}
+button{font:inherit}
+.chip{border:1px solid var(--br);background:var(--card);color:var(--tx);border-radius:999px;padding:4px 12px;cursor:pointer}
+.chip.on{background:var(--ac);color:var(--act);border-color:var(--ac)}
+.btn{background:var(--ac);color:var(--act);border:0;border-radius:6px;padding:7px 14px;font-weight:600;cursor:pointer}
+.btn.alt{background:none;color:var(--tx);border:1px solid var(--br)}
+.btn.bad{background:none;color:var(--bad);border:1px solid var(--bad)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--book);outline-offset:1px}
+.sum{font-size:18px;margin:4px 0 12px}.sum b{font-size:26px;color:var(--free)}
+.row{display:grid;grid-template-columns:96px 1fr auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--br);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.row b{font-size:18px}.row small{display:block;color:var(--mu)}
+.strip{display:grid;grid-template-columns:repeat(6,1fr);gap:3px}
+.strip i{height:14px;border-radius:3px;background:var(--busy)}
+.strip i.f{background:var(--frs);outline:1px solid var(--free);outline-offset:-1px}
+.strip i.k{background:var(--book)}
+.strip i.now{box-shadow:0 0 0 2px var(--tx)}
+.st{font-weight:600;text-align:right;min-width:112px}
+.st.f{color:var(--free)}.st.o{color:var(--mu);font-weight:400}
+.box{background:var(--card);border:1px solid var(--br);border-radius:8px;padding:14px;margin-bottom:12px}
+.box label{display:block;margin:8px 0 2px;font-weight:600}
+.item{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--br)}
+.item:last-child{border:0}
+.msg{color:var(--bad);margin-top:8px}.ok{color:var(--free);margin-top:8px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid var(--br);text-align:left}
+.scroll{overflow-x:auto;max-height:340px}
+@media(max-width:560px){.row{grid-template-columns:1fr auto}.row .strip{grid-column:1/-1;order:3}}
+</style>
+</head>
+<body>
+<main id="root"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+const h=React.createElement,{useState}=React;
+const SL=[["10:40","11:30"],["11:30","12:20"],["12:20","13:10"],["13:50","14:40"],["14:40","15:30"],["15:30","16:20"]];
+const f12=t=>{const[a,b]=t.split(":").map(Number);return(a%12||12)+":"+String(b).padStart(2,"0")+(a<12?" AM":" PM")};
+const sl=i=>f12(SL[i][0])+" to "+f12(SL[i][1]);
+const R=[];
+const add=(b,ns,labs)=>ns.forEach(n=>R.push({id:b+n,b,fl:Math.floor(n/100),type:labs.includes(n)?"Lab":"Classroom"}));
+add("C",[101,102,103,105,201,301,401,402,501,502,503,504,505],[201,301,401,402,501]);
+add("CX",[101,102,103,104,201,202,203,204,301,302,303,304,401,402,403,404,501,502,503,504,505,601,602,603,604],[201,203,204,301,303,304,401,402,601,602,603,604]);
+add("CXB",[101,103,104,202,204,205],[205]);
+const CO=["CSE-3521","CSE-2321","CSE-4741","MATH-1107","CSE-3631","EEE-1121","CSE-1221","PHY-1101"],SC=["1AM","2BM","3CM","5AM","5BM","6CM","7AM","8BM"];
+const num=r=>+r.id.replace(/\D/g,"");
+const occ=(r,s)=>{const x=(num(r)*7+s*13+r.b.length*5)%11;return x<5?{c:CO[(x+s)%8],s:SC[(num(r)+s)%8]}:null};
+const U0=[{id:"2101",name:"Rahim",role:"CR",m:3,pw:null,code:"482915"},{id:"T07",name:"Teacher SR",role:"Teacher",m:5,pw:"demo",code:null},{id:"admin",name:"Admin",role:"Admin",pw:"admin",code:null}];
+const Chips=(opts,val,set)=>opts.map(o=>h("button",{key:o,className:"chip"+(val===o?" on":""),onClick:()=>set(o)},o));
+
+function Student(p){
+  const[b,setB]=useState("All"),[ty,setTy]=useState("All"),[fl,setFl]=useState("All"),[all,setAll]=useState(false);
+  const list=p.rooms.filter(r=>(b==="All"||r.b===b)&&(ty==="All"||r.type===ty)&&(fl==="All"||r.fl===+fl));
+  const free=list.filter(r=>!p.busy(r,p.slot)),show=all?list:free;
+  return h("div",null,
+    h("div",{className:"bar"},h("label",null,"Class period ",h("select",{value:p.slot,onChange:e=>p.setSlot(+e.target.value)},SL.map((s,i)=>h("option",{key:i,value:i},sl(i))))),
+      h("label",null,h("input",{type:"checkbox",checked:all,onChange:e=>setAll(e.target.checked)})," Show occupied rooms too")),
+    h("div",{className:"bar"},Chips(["All","C","CX","CXB"],b,setB)),
+    h("div",{className:"bar"},Chips(["All","Classroom","Lab"],ty,setTy),
+      h("select",{value:fl,onChange:e=>setFl(e.target.value),"aria-label":"Floor"},["All",1,2,3,4,5,6].map(f=>h("option",{key:f,value:f},f==="All"?"All floors":"Floor "+f)))),
+    h("p",{className:"sum"},h("b",null,free.length)," of "+list.length+" rooms are free in this period"),
+    show.length===0&&h("p",{className:"mu"},"No rooms match. Try another period or clear a filter."),
+    show.map(r=>{const f=!p.busy(r,p.slot),o=occ(r,p.slot);
+      return h("div",{className:"row",key:r.id},
+        h("div",null,h("b",null,r.id),h("small",null,r.type+", floor "+r.fl)),
+        h("div",{className:"strip","aria-hidden":"true"},SL.map((_,i)=>h("i",{key:i,className:(p.busy(r,i)?(p.booked(r,i)?"k":""):"f")+(i===p.slot?" now":"")}))),
+        h("div",{className:"st "+(f?"f":"o")},f?"Free until "+p.until(r,p.slot):(p.booked(r,p.slot)?"Booked":"Class "+(o?o.s:""))))})
+  );
+}
+
+function Login(p){
+  const[mode,setMode]=useState("in"),[id,setId]=useState(""),[pw,setPw]=useState(""),[code,setCode]=useState(""),[msg,setMsg]=useState(""),[ok,setOk]=useState("");
+  const find=()=>p.users.find(u=>u.id===id.trim());
+  const go=()=>{setMsg("");setOk("");const u=find();
+    if(!u)return setMsg("This ID is not registered. Ask the admin to add it.");
+    if(mode==="in"){if(u.pw===null)return setMsg("This account is not activated yet. Choose “First time here?” and enter your activation code.");
+      if(u.pw!==pw)return setMsg("Wrong password.");p.setUser(u)}
+    else{if(u.pw!==null||u.code!==code.trim())return setMsg("The ID or activation code is not valid.");
+      if(pw.length<4)return setMsg("Choose a password with at least 4 characters.");
+      p.setUsers(p.users.map(x=>x.id===u.id?{...x,pw,code:null}:x));setMode("in");setPw("");setOk("Account activated. Log in with your new password.")}};
+  return h("div",{className:"box"},
+    h("h2",{style:{marginTop:0}},mode==="in"?"Log in":"Activate your account"),
+    h("label",null,"ID"),h("input",{value:id,onChange:e=>setId(e.target.value),autoComplete:"username"}),
+    mode==="up"&&h("div",null,h("label",null,"Activation code from the admin"),h("input",{value:code,onChange:e=>setCode(e.target.value),inputMode:"numeric"})),
+    h("label",null,mode==="in"?"Password":"Choose a password"),h("input",{type:"password",value:pw,onChange:e=>setPw(e.target.value),autoComplete:"current-password"}),
+    h("div",{className:"bar",style:{marginTop:12}},h("button",{className:"btn",onClick:go},mode==="in"?"Log in":"Activate account"),
+      h("button",{className:"btn alt",onClick:()=>{setMode(mode==="in"?"up":"in");setMsg("");setOk("")}},mode==="in"?"First time here?":"Back to log in")),
+    msg&&h("p",{className:"msg"},msg),ok&&h("p",{className:"ok"},ok),
+    h("p",{className:"mu",style:{marginTop:12}},"Demo accounts: admin with password admin, T07 with password demo, and CR 2101 (activate with code 482915)."));
+}
+
+function CR(p){
+  const u=p.user,[s,setS]=useState(1),[rid,setRid]=useState("");
+  const mine=[];p.rooms.forEach(r=>SL.forEach((_,i)=>{const o=occ(r,i);if(o&&o.s===SC[u.m])mine.push({r,i,o})}));
+  mine.sort((a,b)=>a.i-b.i);
+  const open=p.rooms.filter(r=>!p.busy(r,s));
+  const myb=p.bk.filter(b=>b.by===u.name);
+  return h("div",null,
+    h("h2",null,"Your classes today"),
+    h("p",{className:"mu"},"Confirm each class when it starts. A room you don’t answer for within 5 minutes becomes free automatically."),
+    h("div",{className:"box"},mine.slice(0,4).map(c=>{const k=c.r.id+c.i,st=p.conf[k];
+      return h("div",{className:"item",key:k},h("span",null,h("b",null,c.o.c+" in "+c.r.id),h("small",{className:"mu",style:{display:"block"}},sl(c.i))),
+        st?h("span",{className:st==="freed"?"mu":"ok"},st==="freed"?"Room freed":"Confirmed"):
+        h("span",{className:"bar",style:{margin:0}},h("button",{className:"btn",onClick:()=>p.setConf({...p.conf,[k]:"ok"})},"Confirm class"),h("button",{className:"btn alt",onClick:()=>{p.setConf({...p.conf,[k]:"freed"});p.setFreed({...p.freed,[k]:true})}},"Free this room")))})),
+    h("h2",null,"Book an empty room"),
+    h("div",{className:"box"},h("div",{className:"bar"},
+      h("select",{value:s,onChange:e=>{setS(+e.target.value);setRid("")},"aria-label":"Period"},SL.map((_,i)=>h("option",{key:i,value:i},sl(i)))),
+      h("select",{value:rid,onChange:e=>setRid(e.target.value),"aria-label":"Room"},h("option",{value:""},open.length+" rooms free"),open.map(r=>h("option",{key:r.id,value:r.id},r.id+" ("+r.type+")"))),
+      h("button",{className:"btn",disabled:!rid,onClick:()=>{p.setBk([...p.bk,{rid,s,by:u.name}]);setRid("")}},"Book room")),
+      myb.length===0?h("p",{className:"mu",style:{margin:0}},"You have no bookings yet."):myb.map((b,i)=>h("div",{className:"item",key:i},h("span",null,b.rid+", "+sl(b.s)),h("button",{className:"btn bad",onClick:()=>p.setBk(p.bk.filter(x=>x!==b))},"Cancel booking")))));
+}
+
+function Admin(p){
+  const[nr,setNr]=useState(""),[note,setNote]=useState("");
+  const addRoom=()=>{const m=nr.trim().toUpperCase().match(/^(CXB|CX|C)(\d{3})$/);
+    if(!m||p.rooms.some(r=>r.id===m[0]))return setNote("Enter a new room such as CX105, C106 or CXB201.");
+    p.setRooms([...p.rooms,{id:m[0],b:m[1],fl:+m[2][0],type:"Classroom"}]);setNr("");setNote("Added "+m[0]+".")};
+  const crs=p.users.filter(u=>u.role!=="Admin");
+  return h("div",null,
+    h("h2",null,"CRs and teachers"),
+    h("div",{className:"box"},crs.map(u=>h("div",{className:"item",key:u.id},h("span",null,h("b",null,u.name),h("small",{className:"mu",style:{display:"block"}},"ID "+u.id+", "+u.role+(u.pw===null?", waiting to activate":", active"))),
+      h("span",{className:"bar",style:{margin:0}},u.code&&h("span",null,"Code "+u.code),
+        h("button",{className:"btn alt",onClick:()=>p.setUsers(p.users.map(x=>x.id===u.id?{...x,pw:null,code:String(Math.floor(100000+Math.random()*900000))}:x))},"Issue new code"))))),
+    h("h2",null,"Start of a new semester"),
+    h("div",{className:"box"},h("p",null,"Moves every CR up one semester, for example 1AM to 2AM. Sections that don’t exist in the next semester are listed for you to fix before saving."),
+      h("button",{className:"btn",onClick:()=>setNote("Preview: 1AM to 2AM, 2BM to 3BM, 3DM has no 4DM so choose a section. 8th semester CRs are removed. Nothing has been saved.")},"Preview the move")),
+    h("h2",null,"Rooms ("+p.rooms.length+")"),
+    h("div",{className:"box"},h("div",{className:"bar"},h("input",{placeholder:"New room, such as CX105",value:nr,onChange:e=>setNr(e.target.value)}),h("button",{className:"btn",onClick:addRoom},"Add room")),
+      note&&h("p",{className:"ok"},note),
+      h("div",{className:"scroll"},h("table",null,h("thead",null,h("tr",null,h("th",null,"Room"),h("th",null,"Floor"),h("th",null,"Type"))),
+        h("tbody",null,p.rooms.map(r=>h("tr",{key:r.id},h("td",null,r.id),h("td",null,r.fl),h("td",null,h("select",{value:r.type,onChange:e=>p.setRooms(p.rooms.map(x=>x.id===r.id?{...x,type:e.target.value}:x))},["Classroom","Lab"].map(t=>h("option",{key:t},t)))))))))));
+}
+
+function App(){
+  const[tab,setTab]=useState("s"),[slot,setSlot]=useState(1),[rooms,setRooms]=useState(R),[freed,setFreed]=useState({}),[conf,setConf]=useState({}),[bk,setBk]=useState([]),[user,setUser]=useState(null),[users,setUsers]=useState(U0);
+  const booked=(r,s)=>bk.some(b=>b.rid===r.id&&b.s===s);
+  const busy=(r,s)=>(!!occ(r,s)&&!freed[r.id+s])||booked(r,s);
+  const until=(r,s)=>{let t=s;while(t<6&&!busy(r,t))t++;return t>=6?"4:20 PM":f12(SL[t][0])};
+  const c={rooms,slot,setSlot,busy,booked,until,freed,setFreed,conf,setConf,bk,setBk,user,users,setUsers,setRooms};
+  return h("div",null,
+    h("h1",null,"Find a free room"),
+    h("p",{className:"mu"},"CSE male sections, buildings C, CX and CXB. This prototype uses sample class data."),
+    h("div",{className:"tabs",role:"tablist"},h("button",{className:"tab"+(tab==="s"?" on":""),onClick:()=>setTab("s")},"Students"),h("button",{className:"tab"+(tab==="t"?" on":""),onClick:()=>setTab("t")},"CRs, teachers and admin")),
+    tab==="s"?h(Student,c):!user?h(Login,{users,setUsers,setUser}):
+      h("div",null,h("div",{className:"bar"},h("span",null,"Logged in as "+user.name+" ("+user.role+")"),h("button",{className:"btn alt",onClick:()=>setUser(null)},"Log out")),
+        user.role==="Admin"?h(Admin,c):h(CR,c)));
+}
+ReactDOM.createRoot(document.getElementById("root")).render(h(App));
+</script>
+</body>
+</html>
