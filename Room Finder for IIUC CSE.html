@@ -47,6 +47,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .msg{color:var(--bad);margin-top:8px}.ok{color:var(--free);margin-top:8px}
 table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid var(--br);text-align:left}
 .scroll{overflow-x:auto;max-height:340px}
+.dev{margin-top:28px;padding-top:14px;border-top:1px solid var(--br);font-size:14px;color:var(--mu)}
+.dev h2{font-size:15px;margin:0 0 6px}
+.dev .item{border:0;padding:6px 0;justify-content:flex-start;gap:12px}
+.dev .who{display:flex;align-items:center;gap:10px;min-width:0}
+.avatar{width:44px;height:44px;border-radius:999px;object-fit:cover;border:1px solid var(--br);flex:none;background:var(--busy)}
+.dev b{color:var(--tx);font-size:15px;display:block}
+.dev small{display:block}
+.dev a{color:var(--free);font-weight:600;text-decoration:none;white-space:nowrap;margin-left:auto}
+.dev a:hover{text-decoration:underline}
 @media(max-width:560px){.row{grid-template-columns:1fr auto}.row .strip{grid-column:1/-1;order:3}}
 </style>
 </head>
@@ -68,6 +77,7 @@ const CO=["CSE-3521","CSE-2321","CSE-4741","MATH-1107","CSE-3631","EEE-1121","CS
 const num=r=>+r.id.replace(/\D/g,"");
 const occ=(r,s)=>{const x=(num(r)*7+s*13+r.b.length*5)%11;return x<5?{c:CO[(x+s)%8],s:SC[(num(r)+s)%8]}:null};
 const U0=[{id:"2101",name:"Rahim",role:"CR",m:3,pw:null,code:"482915"},{id:"T07",name:"Teacher SR",role:"Teacher",m:5,pw:"demo",code:null},{id:"admin",name:"Admin",role:"Admin",pw:"admin",code:null}];
+const DEV=[{name:"Tanvir Ahmed",role:"Lead Developer",id:"CSE-245001",link:"https://github.com/tanvir-ahmed",img:"https://randomuser.me/api/portraits/men/32.jpg"}];
 const Chips=(opts,val,set)=>opts.map(o=>h("button",{key:o,className:"chip"+(val===o?" on":""),onClick:()=>set(o)},o));
 
 function Student(p){
@@ -153,6 +163,16 @@ function Admin(p){
         h("tbody",null,p.rooms.map(r=>h("tr",{key:r.id},h("td",null,r.id),h("td",null,r.fl),h("td",null,h("select",{value:r.type,onChange:e=>p.setRooms(p.rooms.map(x=>x.id===r.id?{...x,type:e.target.value}:x))},["Classroom","Lab"].map(t=>h("option",{key:t},t)))))))))));
 }
 
+function Devs(){
+  return h("section",{className:"dev"},
+    h("h2",null,"Developed by"),
+    DEV.map(d=>h("div",{className:"item",key:d.id},
+      h("span",{className:"who"},
+        h("img",{className:"avatar",src:d.img,alt:d.name+" profile picture",width:44,height:44,loading:"lazy"}),
+        h("span",null,h("b",null,d.name),h("small",null,d.role+" · "+d.id))),
+      h("a",{href:d.link,target:"_blank",rel:"noopener noreferrer"},"GitHub"))));
+}
+
 function App(){
   const[tab,setTab]=useState("s"),[slot,setSlot]=useState(1),[rooms,setRooms]=useState(R),[freed,setFreed]=useState({}),[conf,setConf]=useState({}),[bk,setBk]=useState([]),[user,setUser]=useState(null),[users,setUsers]=useState(U0);
   const booked=(r,s)=>bk.some(b=>b.rid===r.id&&b.s===s);
@@ -165,7 +185,8 @@ function App(){
     h("div",{className:"tabs",role:"tablist"},h("button",{className:"tab"+(tab==="s"?" on":""),onClick:()=>setTab("s")},"Students"),h("button",{className:"tab"+(tab==="t"?" on":""),onClick:()=>setTab("t")},"CRs, teachers and admin")),
     tab==="s"?h(Student,c):!user?h(Login,{users,setUsers,setUser}):
       h("div",null,h("div",{className:"bar"},h("span",null,"Logged in as "+user.name+" ("+user.role+")"),h("button",{className:"btn alt",onClick:()=>setUser(null)},"Log out")),
-        user.role==="Admin"?h(Admin,c):h(CR,c)));
+        user.role==="Admin"?h(Admin,c):h(CR,c)),
+    h(Devs));
 }
 ReactDOM.createRoot(document.getElementById("root")).render(h(App));
 </script>
